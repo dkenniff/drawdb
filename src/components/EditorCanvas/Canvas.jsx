@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Action,
   Cardinality,
@@ -30,6 +30,7 @@ import { useTranslation } from "react-i18next";
 import { useEventListener } from "usehooks-ts";
 import { areFieldsCompatible, getTableHeight } from "../../utils/utils";
 import { getRectFromEndpoints, isInsideRect } from "../../utils/rect";
+import { getLayoutStats } from "../../utils/layoutStats";
 import { State, noteWidth } from "../../data/constants";
 import { nanoid } from "nanoid";
 
@@ -58,6 +59,16 @@ export default function Canvas() {
     bulkSelectedElements,
     setBulkSelectedElements,
   } = useSelect();
+  const layoutStats = useMemo(
+    () =>
+      getLayoutStats(
+        tables,
+        relationships,
+        settings.tableWidth,
+        settings.showComments,
+      ),
+    [tables, relationships, settings.tableWidth, settings.showComments],
+  );
   const notDragging = {
     id: -1,
     type: ObjectType.NONE,
@@ -858,6 +869,43 @@ export default function Canvas() {
                 <td>{t("coordinate_space_diagram")}</td>
                 <td>{pointer.spaces.diagram.x.toFixed(2)}</td>
                 <td>{pointer.spaces.diagram.y.toFixed(2)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+      {settings.showLayoutStats && (
+        <div className="fixed bg-[rgba(var(--semi-grey-1),var(--tw-bg-opacity))]/60 border border-color bottom-4 left-4 p-4 rounded-xl backdrop-blur-xs pointer-events-none select-none">
+          <table className="table-auto grow [&_th]:text-left [&_td:not(:first-of-type)]:text-right [&_td]:min-w-[10ch]">
+            <thead>
+              <tr>
+                <th colSpan={2}>{t("layout_stats")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>{t("stat_tables")}</td>
+                <td>{layoutStats.tableCount}</td>
+              </tr>
+              <tr>
+                <td>{t("stat_relationships")}</td>
+                <td>{layoutStats.relationshipCount}</td>
+              </tr>
+              <tr>
+                <td>{t("stat_components")}</td>
+                <td>{layoutStats.connectedComponents}</td>
+              </tr>
+              <tr>
+                <td>{t("stat_max_depth")}</td>
+                <td>{layoutStats.maxDepth}</td>
+              </tr>
+              <tr>
+                <td>{t("stat_crossings")}</td>
+                <td>{layoutStats.crossingCount}</td>
+              </tr>
+              <tr>
+                <td>{t("stat_density")}</td>
+                <td>{(layoutStats.density * 100).toFixed(1)}%</td>
               </tr>
             </tbody>
           </table>

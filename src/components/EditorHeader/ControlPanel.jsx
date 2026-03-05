@@ -65,6 +65,7 @@ import {
   useFullscreen,
 } from "../../hooks";
 import { enterFullscreen, exitFullscreen } from "../../utils/fullscreen";
+import { autoArrangeTables } from "../../utils/arrangeTables";
 import { dataURItoBlob } from "../../utils/utils";
 import { IconAddArea, IconAddNote, IconAddTable } from "../../icons";
 import LayoutDropdown from "./LayoutDropdown";
@@ -565,6 +566,52 @@ export default function ControlPanel({ title, setTitle, lastSaved }) {
       zoom: scale,
       pan: { x: centerX, y: centerY },
     }));
+  };
+  const autoArrange = () => {
+    if (layout.readOnly || tables.length < 2) return;
+
+    const previousPositions = new Map(
+      tables.map((table) => [table.id, { x: table.x, y: table.y }]),
+    );
+    const arrangedTables = tables.map((table) => ({ ...table }));
+
+    autoArrangeTables(
+      {
+        tables: arrangedTables,
+        relationships: relationships,
+      },
+      {
+        tableWidth: settings.tableWidth,
+      },
+    );
+
+    const movedElements = arrangedTables
+      .map((table) => {
+        const previous = previousPositions.get(table.id);
+        if (previous.x === table.x && previous.y === table.y) return null;
+        return {
+          id: table.id,
+          type: ObjectType.TABLE,
+          undo: previous,
+          redo: { x: table.x, y: table.y },
+        };
+      })
+      .filter(Boolean);
+
+    if (movedElements.length === 0) return;
+
+    setTables(arrangedTables);
+    setUndoStack((prev) => [
+      ...prev,
+      {
+        action: Action.MOVE,
+        bulk: true,
+        message: t("auto_arrange"),
+        elements: movedElements,
+      },
+    ]);
+    setRedoStack([]);
+    setSaveState(State.SAVING);
   };
   const edit = () => {
     if (selectedElement.element === ObjectType.TABLE) {
@@ -1278,6 +1325,11 @@ export default function ControlPanel({ title, setTitle, lastSaved }) {
         shortcut: "Ctrl+D",
         disabled: layout.readOnly,
       },
+      auto_arrange: {
+        function: autoArrange,
+        shortcut: "Ctrl+Alt+A",
+        disabled: layout.readOnly || tables.length < 2,
+      },
       delete: {
         function: del,
         shortcut: "Del",
@@ -1435,6 +1487,18 @@ export default function ControlPanel({ title, setTitle, lastSaved }) {
             showDebugCoordinates: !prev.showDebugCoordinates,
           })),
       },
+      show_layout_stats: {
+        state: settings.showLayoutStats ? (
+          <i className="bi bi-toggle-on" />
+        ) : (
+          <i className="bi bi-toggle-off" />
+        ),
+        function: () =>
+          setSettings((prev) => ({
+            ...prev,
+            showLayoutStats: !prev.showLayoutStats,
+          })),
+      },
       theme: {
         children: [
           {
@@ -1537,6 +1601,7 @@ export default function ControlPanel({ title, setTitle, lastSaved }) {
   useHotkeys("mod+o", open, { preventDefault: true });
   useHotkeys("mod+e", edit, { preventDefault: true });
   useHotkeys("mod+d", duplicate, { preventDefault: true });
+  useHotkeys("mod+alt+a", autoArrange, { preventDefault: true });
   useHotkeys("mod+c", copy, { preventDefault: true });
   useHotkeys("mod+v", paste, { preventDefault: true });
   useHotkeys("mod+x", cut, { preventDefault: true });
@@ -1731,6 +1796,16 @@ export default function ControlPanel({ title, setTitle, lastSaved }) {
               disabled={layout.readOnly}
             >
               <IconAddNote />
+            </button>
+          </Tooltip>
+          <Divider layout="vertical" margin="8px" />
+          <Tooltip content={t("auto_arrange")} position="bottom">
+            <button
+              className="py-1 px-2 hover-2 rounded-sm text-lg disabled:opacity-50"
+              onClick={autoArrange}
+              disabled={layout.readOnly || tables.length < 2}
+            >
+              <i className="fa-solid fa-shuffle" />
             </button>
           </Tooltip>
           <Divider layout="vertical" margin="8px" />
